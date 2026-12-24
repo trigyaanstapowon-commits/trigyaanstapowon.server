@@ -12,6 +12,7 @@ import adminRoutes from './routes/admin.js';
 import videoRoutes from './routes/videos.js';
 import contactRoutes from './routes/contact.js';
 import blogRoutes from './routes/blogs.js';
+import analyticsRoutes from './routes/analytics.js';
 
 const app = express();
 
@@ -174,7 +175,14 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/videos', videoRoutes);
 app.use('/api/blogs', blogRoutes);
 app.use('/api/razorpay', paymentLimiter, razorpayRoutes);
+
 app.use('/api/admin', adminRoutes);
+
+// Public analytics: POST /api/analytics/view
+app.use('/api/analytics', analyticsRoutes);
+
+// Admin analytics: GET /api/admin/analytics/stats
+app.use('/api/admin/analytics', analyticsRoutes);
 
 /* =========================================================
    ROOT ROUTE
@@ -298,6 +306,8 @@ const startServer = async () => {
       console.log(`Blogs       : /api/blogs`);
       console.log(`Payments    : /api/razorpay`);
       console.log(`Admin       : /api/admin`);
+      console.log(`Analytics   : /api/analytics`);
+      console.log(`Admin stats : /api/admin/analytics/stats`);
       console.log(
         `Video store : ${cloudinaryReady ? 'Cloudinary ✅' : 'NOT CONFIGURED ❌'}`
       );

@@ -46,6 +46,14 @@ const bookingSchema = new mongoose.Schema(
     razorpayPaymentId: { type: String, default: '' },
     amountPaid: { type: Number, default: 0 },
     paidAt: { type: Date, default: null },
+
+    /* 🆕 Meta attribution — persisted from browser at /verify time */
+    metaFbc: { type: String, default: '' },
+    metaFbp: { type: String, default: '' },
+    metaFbclid: { type: String, default: '' },
+
+    /* 🆕 CAPI idempotency — prevents duplicate Purchase sends */
+    purchaseCapiSentAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
