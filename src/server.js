@@ -13,6 +13,7 @@ import videoRoutes from './routes/videos.js';
 import contactRoutes from './routes/contact.js';
 import blogRoutes from './routes/blogs.js';
 import analyticsRoutes from './routes/analytics.js';
+import settingsRoutes from './routes/settings.js';
 
 const app = express();
 
@@ -183,6 +184,7 @@ app.use('/api/analytics', analyticsRoutes);
 
 // Admin analytics: GET /api/admin/analytics/stats
 app.use('/api/admin/analytics', analyticsRoutes);
+app.use('/api/admin/settings', settingsRoutes);
 
 /* =========================================================
    ROOT ROUTE

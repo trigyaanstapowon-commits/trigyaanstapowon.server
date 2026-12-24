@@ -4,6 +4,7 @@ import Admin from '../models/Admin.js';
 import Booking from '../models/Booking.js';
 import Video from '../models/Video.js';
 import Blog, { slugify } from '../models/Blog.js';
+import Settings from '../models/Settings.js';
 import { upload, uploadToCloudinary } from '../middleware/upload.js';
 import { signToken, requireAdmin, requireRole } from '../middleware/auth.js';
 
@@ -231,7 +232,6 @@ router.delete('/bookings/:id', requireAdmin, async (req, res, next) => {
    VIDEOS — ADMIN CRUD (CLOUDINARY UPLOAD)
    ========================================================= */
 
-/* GET /api/admin/videos — list all (including drafts) */
 router.get('/videos', requireAdmin, async (req, res, next) => {
   try {
     const videos = await Video.find()
@@ -249,7 +249,6 @@ router.get('/videos', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* GET /api/admin/videos/:id — single video */
 router.get('/videos/:id', requireAdmin, async (req, res, next) => {
   try {
     const video = await Video.findById(req.params.id).lean();
@@ -262,7 +261,6 @@ router.get('/videos/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* POST /api/admin/videos — create (multipart OR JSON) */
 router.post(
   '/videos',
   requireAdmin,
@@ -298,17 +296,11 @@ router.post(
 
       if (uploadedVideo) {
         finalSourceType = 'upload';
-
-        // Upload video to Cloudinary → absolute https URL
         finalVideoUrl = await uploadToCloudinary(uploadedVideo, 'videos');
 
-        // Cloudinary can auto-generate a thumbnail for videos,
-        // but we keep it simple: only use the explicit thumbnail if provided.
         if (uploadedThumbnail) {
           finalThumbnailUrl = await uploadToCloudinary(uploadedThumbnail, 'thumbnails');
         } else if (!finalThumbnailUrl) {
-          // Derive a thumbnail URL from the Cloudinary video URL
-          // (Cloudinary supports .jpg for videos → first frame)
           finalThumbnailUrl = finalVideoUrl.replace(/\.(mp4|webm|ogg|mov)$/i, '.jpg');
         }
       } else {
@@ -357,7 +349,6 @@ router.post(
   }
 );
 
-/* PATCH /api/admin/videos/:id — update (multipart OR JSON) */
 router.patch(
   '/videos/:id',
   requireAdmin,
@@ -448,7 +439,6 @@ router.patch(
   }
 );
 
-/* DELETE /api/admin/videos/:id */
 router.delete('/videos/:id', requireAdmin, async (req, res, next) => {
   try {
     const video = await Video.findByIdAndDelete(req.params.id);
@@ -463,7 +453,6 @@ router.delete('/videos/:id', requireAdmin, async (req, res, next) => {
    BLOGS — ADMIN CRUD
    ========================================================= */
 
-/* GET /api/admin/blogs — list all */
 router.get('/blogs', requireAdmin, async (req, res, next) => {
   try {
     const filter = {};
@@ -489,7 +478,6 @@ router.get('/blogs', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* GET /api/admin/blogs/:id */
 router.get('/blogs/:id', requireAdmin, async (req, res, next) => {
   try {
     const blog = await Blog.findById(req.params.id).lean();
@@ -500,7 +488,6 @@ router.get('/blogs/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* POST /api/admin/blogs */
 router.post('/blogs', requireAdmin, async (req, res, next) => {
   try {
     const {
@@ -559,7 +546,6 @@ router.post('/blogs', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* PATCH /api/admin/blogs/:id */
 router.patch('/blogs/:id', requireAdmin, async (req, res, next) => {
   try {
     const blog = await Blog.findById(req.params.id);
@@ -617,7 +603,6 @@ router.patch('/blogs/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
-/* DELETE /api/admin/blogs/:id */
 router.delete('/blogs/:id', requireAdmin, async (req, res, next) => {
   try {
     const blog = await Blog.findByIdAndDelete(req.params.id);
@@ -632,7 +617,6 @@ router.delete('/blogs/:id', requireAdmin, async (req, res, next) => {
    ADMIN USERS — SUPERADMIN ONLY
    ========================================================= */
 
-/* GET /api/admin/users — list all admins */
 router.get(
   '/users',
   requireAdmin,
@@ -651,7 +635,6 @@ router.get(
   }
 );
 
-/* GET /api/admin/users/:id — single admin */
 router.get(
   '/users/:id',
   requireAdmin,
@@ -671,7 +654,6 @@ router.get(
   }
 );
 
-/* POST /api/admin/users — create new admin */
 router.post(
   '/users',
   requireAdmin,
@@ -711,7 +693,7 @@ router.post(
       const newAdmin = await Admin.create({
         name: name.trim(),
         email: email.toLowerCase().trim(),
-        passwordHash: password, // hashed by pre-save hook
+        passwordHash: password,
         role,
         isActive: true,
         createdBy: req.admin._id,
@@ -727,7 +709,6 @@ router.post(
   }
 );
 
-/* PATCH /api/admin/users/:id — update admin */
 router.patch(
   '/users/:id',
   requireAdmin,
@@ -804,7 +785,6 @@ router.patch(
   }
 );
 
-/* DELETE /api/admin/users/:id — delete admin */
 router.delete(
   '/users/:id',
   requireAdmin,
@@ -829,7 +809,6 @@ router.delete(
   }
 );
 
-/* POST /api/admin/users/:id/reset-password */
 router.post(
   '/users/:id/reset-password',
   requireAdmin,
@@ -861,5 +840,83 @@ router.post(
     }
   }
 );
+
+/* =========================================================
+   SITE SETTINGS — ADMIN
+   ========================================================= */
+
+async function getOrCreateSettings() {
+  let doc = await Settings.findOne({ key: 'site' });
+  if (!doc) {
+    doc = await Settings.create({ key: 'site' });
+  }
+  return doc;
+}
+
+/* GET /api/admin/settings */
+router.get('/settings', requireAdmin, async (_req, res, next) => {
+  try {
+    const settings = await getOrCreateSettings();
+    res.json({ success: true, settings });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* PATCH /api/admin/settings */
+router.patch('/settings', requireAdmin, async (req, res, next) => {
+  try {
+    const {
+      siteName,
+      supportEmail,
+      whatsappNumber,
+      whatsappCommunityLink,
+      callPriceRupees,
+      callDurationLabel,
+      pageViewTrackingEnabled,
+      metaPixelId,
+    } = req.body || {};
+
+    const update = {};
+
+    if (siteName !== undefined) update.siteName = String(siteName).trim();
+    if (supportEmail !== undefined)
+      update.supportEmail = String(supportEmail).trim();
+    if (whatsappNumber !== undefined)
+      update.whatsappNumber = String(whatsappNumber).replace(/\D/g, '');
+    if (whatsappCommunityLink !== undefined)
+      update.whatsappCommunityLink = String(whatsappCommunityLink).trim();
+
+    if (callPriceRupees !== undefined) {
+      const n = Number(callPriceRupees);
+      if (!Number.isFinite(n) || n < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid price.',
+        });
+      }
+      update.callPriceRupees = n;
+    }
+
+    if (callDurationLabel !== undefined)
+      update.callDurationLabel = String(callDurationLabel).trim();
+
+    if (pageViewTrackingEnabled !== undefined)
+      update.pageViewTrackingEnabled = Boolean(pageViewTrackingEnabled);
+
+    if (metaPixelId !== undefined)
+      update.metaPixelId = String(metaPixelId).replace(/\D/g, '');
+
+    const settings = await Settings.findOneAndUpdate(
+      { key: 'site' },
+      { $set: update },
+      { new: true, upsert: true }
+    );
+
+    res.json({ success: true, settings });
+  } catch (err) {
+    next(err);
+  }
+});
 
 export default router;
